@@ -69,6 +69,37 @@
             margin-top: 5px;
         }
 
+        /* GPS কোঅর্ডিনেট ও গতির তথ্য বক্স */
+        .gps-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            width: 100%;
+            max-width: 340px;
+            margin: 8px auto;
+        }
+
+        .gps-card {
+            background: rgba(30, 41, 59, 0.75);
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .gps-label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            margin-bottom: 4px;
+        }
+
+        .gps-value {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #38bdf8;
+            font-variant-numeric: tabular-nums;
+        }
+
         /* কম্পাস ডায়াল কন্টেইনার */
         .compass-container {
             position: relative;
@@ -237,6 +268,17 @@
         <div class="direction-text" id="directionText">উত্তর (N)</div>
     </div>
 
+    <div class="gps-panel">
+        <div class="gps-card">
+            <div class="gps-label">অবস্থান (Coordinates)</div>
+            <div class="gps-value" id="coordText">--° , --°</div>
+        </div>
+        <div class="gps-card">
+            <div class="gps-label">গতি (Speed)</div>
+            <div class="gps-value" id="speedText">0.0 কিমি/ঘণ্টা</div>
+        </div>
+    </div>
+
     <div class="compass-container">
         <div class="fixed-pointer"></div>
         <div class="crosshair-h"></div>
@@ -276,9 +318,12 @@
         const simSlider = document.getElementById('simSlider');
         const simVal = document.getElementById('simVal');
         const statusMsg = document.getElementById('statusMsg');
+        const coordText = document.getElementById('coordText');
+        const speedText = document.getElementById('speedText');
 
         let isCompassActive = false;
         let currentHeading = 0;
+        let gpsWatchId = null;
 
         // ১. SVG দিয়ে কম্পাসের ডায়াল (দাগ ও লেখা) আঁকা
         function drawDial() {
@@ -406,8 +451,47 @@
             }
         }
 
+        // ৫.১. GPS থেকে অবস্থান (Coordinates) ও গতি (Speed) সংগ্রহ করা (অফলাইনে কাজ করে)
+        function startGPS() {
+            if ('geolocation' in navigator) {
+                gpsWatchId = navigator.geolocation.watchPosition(
+                    (position) => {
+                        const lat = position.coords.latitude.toFixed(5);
+                        const lon = position.coords.longitude.toFixed(5);
+                        coordText.textContent = `${lat}, ${lon}`;
+
+                        // গতি মিটার/সেকেন্ড থেকে কিমি/ঘণ্টায় রূপান্তর
+                        const speedMs = position.coords.speed;
+                        if (speedMs !== null && speedMs >= 0) {
+                            const speedKmh = (speedMs * 3.6).toFixed(1);
+                            speedText.textContent = `${speedKmh} কিমি/ঘণ্টা`;
+                        } else {
+                            speedText.textContent = '0.0 কিমি/ঘণ্টা';
+                        }
+                    },
+                    (error) => {
+                        if (error.code === error.PERMISSION_DENIED) {
+                            coordText.textContent = 'অনুমতি প্রয়োজন';
+                        } else {
+                            coordText.textContent = 'GPS খুঁজছে...';
+                        }
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        maximumAge: 1000,
+                        timeout: 15000
+                    }
+                );
+            } else {
+                coordText.textContent = 'GPS নেই';
+            }
+        }
+
         // ৬. কম্পাস চালু করা (সেন্সর পারমিশন সহ)
         function startCompass() {
+            // কম্পাস চালুর সাথে সাথেই GPS চালু করা
+            startGPS();
+
             // iOS 13+ ডিভাইসে পারমিশন চাওয়ার নিয়ম
             if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
                 DeviceOrientationEvent.requestPermission()
@@ -462,6 +546,19 @@
             drawDial();
             updateCompassUI(0);
         };
+
+        // স্থায়ী অফলাইন সাপোর্টের জন্য Service Worker রেজিস্টার করা
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(() => {
+                        console.log('Service Worker সফলভাবে চালু হয়েছে (অফলাইন রেডি)');
+                    })
+                    .catch((err) => {
+                        console.log('Service Worker রেজিস্টার করতে সমস্যা হয়েছে:', err);
+                    });
+            });
+        }
     </script>
 </body>
 </html>
