@@ -1,0 +1,468 @@
+```html
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>অফলাইন বাংলা কম্পাস</title>
+    <!-- Tailwind CSS লোড করা হচ্ছে (প্রথমবার লোডের পর ব্রাউজার ক্যাশ থেকে অফলাইনে কাজ করবে) -->
+    <!-- তবে সম্পূর্ণ অফলাইন সাপোর্টের জন্য নিচে প্রয়োজনীয় কাস্টম স্টাইলও যুক্ত করা হয়েছে -->
+    <style>
+        /* সম্পূর্ণ অফলাইনে কাজ করার জন্য কাস্টম CSS */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .header {
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: #38bdf8;
+        }
+
+        .header p {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+
+        /* ডিজিটাল রিডআউট */
+        .readout {
+            text-align: center;
+            margin: 15px 0;
+        }
+
+        .degree-display {
+            font-size: 3.5rem;
+            font-weight: 800;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        .direction-text {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: #f43f5e;
+            margin-top: 5px;
+        }
+
+        /* কম্পাস ডায়াল কন্টেইনার */
+        .compass-container {
+            position: relative;
+            width: min(85vw, 340px);
+            height: min(85vw, 340px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 10px auto;
+        }
+
+        /* স্থির লাল সূচক (উপরে) */
+        .fixed-pointer {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-top: 18px solid #f43f5e;
+            z-index: 20;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+        }
+
+        /* ঘূর্ণায়মান কম্পাস ডায়াল */
+        .compass-dial {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle, #1e293b 60%, #0f172a 100%);
+            border: 4px solid #334155;
+            box-shadow: 
+                0 0 0 8px rgba(15, 23, 42, 0.8),
+                0 20px 40px rgba(0, 0, 0, 0.6),
+                inset 0 0 30px rgba(0, 0, 0, 0.8);
+            position: relative;
+            transition: transform 0.1s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            will-change: transform;
+        }
+
+        /* কম্পাসের ভেতরের দাগগুলো SVG দিয়ে তৈরি */
+        .dial-svg {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        /* কেন্দ্রের বিন্দু ও ক্রসহেয়ার */
+        .center-hub {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #f8fafc;
+            border: 3px solid #f43f5e;
+            border-radius: 50%;
+            z-index: 15;
+            box-shadow: 0 0 10px rgba(0,0,0,0.8);
+        }
+
+        .crosshair-h, .crosshair-v {
+            position: absolute;
+            background: rgba(148, 163, 184, 0.15);
+            z-index: 5;
+        }
+        .crosshair-h {
+            width: 40%;
+            height: 1px;
+        }
+        .crosshair-v {
+            height: 40%;
+            width: 1px;
+        }
+
+        /* কন্ট্রোল প্যানেল */
+        .controls {
+            width: 100%;
+            max-width: 340px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #0284c7, #2563eb);
+            color: white;
+            border: none;
+            padding: 14px 20px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
+            transition: transform 0.1s, opacity 0.2s;
+            text-align: center;
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn-secondary {
+            background: #334155;
+            box-shadow: none;
+            font-size: 0.9rem;
+            padding: 10px 16px;
+        }
+
+        /* সিমুলেশন স্লাইডার (টেস্টিং এর জন্য) */
+        .slider-box {
+            background: rgba(30, 41, 59, 0.8);
+            padding: 12px 16px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            display: none;
+        }
+
+        .slider-box.active {
+            display: block;
+        }
+
+        .slider-box label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+            margin-bottom: 8px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: #38bdf8;
+        }
+
+        /* স্ট্যাটাস মেসেজ বক্স */
+        .status-msg {
+            background: rgba(244, 63, 94, 0.15);
+            border: 1px solid rgba(244, 63, 94, 0.4);
+            color: #fda4af;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            text-align: center;
+            display: none;
+        }
+        .status-msg.info {
+            background: rgba(56, 189, 248, 0.15);
+            border-color: rgba(56, 189, 248, 0.4);
+            color: #7dd3fc;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>অফলাইন কম্পাস</h1>
+        <p>ইন্টারনেট ছাড়াই সঠিক দিক নির্ণয় করুন</p>
+    </div>
+
+    <div class="readout">
+        <div class="degree-display" id="degreeText">0°</div>
+        <div class="direction-text" id="directionText">উত্তর (N)</div>
+    </div>
+
+    <div class="compass-container">
+        <div class="fixed-pointer"></div>
+        <div class="crosshair-h"></div>
+        <div class="crosshair-v"></div>
+        <div class="center-hub"></div>
+        
+        <div class="compass-dial" id="compassDial">
+            <!-- জাভাস্ক্রিপ্টের মাধ্যমে ডায়ালের দাগ এবং বাংলা দিকনির্দেশনা তৈরি হবে -->
+            <svg class="dial-svg" id="dialSvg" viewBox="0 0 300 300"></svg>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="status-msg" id="statusMsg"></div>
+        
+        <button class="btn" id="startBtn">কম্পাস চালু করুন</button>
+        <button class="btn btn-secondary" id="toggleSimBtn">ম্যানুয়াল টেস্ট মোড</button>
+
+        <div class="slider-box" id="simBox">
+            <label>
+                <span>ঘোরানোর কোণ (টেস্টিং):</span>
+                <span id="simVal">0°</span>
+            </label>
+            <input type="range" id="simSlider" min="0" max="359" value="0">
+        </div>
+    </div>
+
+    <script>
+        // ডোম এলিমেন্ট সিলেক্ট করা
+        const compassDial = document.getElementById('compassDial');
+        const dialSvg = document.getElementById('dialSvg');
+        const degreeText = document.getElementById('degreeText');
+        const directionText = document.getElementById('directionText');
+        const startBtn = document.getElementById('startBtn');
+        const toggleSimBtn = document.getElementById('toggleSimBtn');
+        const simBox = document.getElementById('simBox');
+        const simSlider = document.getElementById('simSlider');
+        const simVal = document.getElementById('simVal');
+        const statusMsg = document.getElementById('statusMsg');
+
+        let isCompassActive = false;
+        let currentHeading = 0;
+
+        // ১. SVG দিয়ে কম্পাসের ডায়াল (দাগ ও লেখা) আঁকা
+        function drawDial() {
+            const cx = 150;
+            const cy = 150;
+            const outerRadius = 140;
+            let svgContent = '';
+
+            // ৩৬০ ডিগ্রির দাগ তৈরি করা
+            for (let i = 0; i < 360; i += 2) {
+                const rad = (i - 90) * (Math.PI / 180);
+                const isCardinal = i % 90 === 0;
+                const isMajor = i % 30 === 0;
+                const isMedium = i % 10 === 0;
+
+                let len = 5;
+                let strokeWidth = 1;
+                let color = '#475569';
+
+                if (isCardinal) {
+                    len = 14;
+                    strokeWidth = 3;
+                    color = i === 0 ? '#f43f5e' : '#e2e8f0';
+                } else if (isMajor) {
+                    len = 11;
+                    strokeWidth = 2;
+                    color = '#94a3b8';
+                } else if (isMedium) {
+                    len = 8;
+                    color = '#64748b';
+                }
+
+                const x1 = cx + outerRadius * Math.cos(rad);
+                const y1 = cy + outerRadius * Math.sin(rad);
+                const x2 = cx + (outerRadius - len) * Math.cos(rad);
+                const y2 = cy + (outerRadius - len) * Math.sin(rad);
+
+                svgContent += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" />`;
+
+                // প্রতি ৩০ ডিগ্রিতে সংখ্যা যোগ করা
+                if (isMajor && !isCardinal) {
+                    const textRadius = outerRadius - 24;
+                    const tx = cx + textRadius * Math.cos(rad);
+                    const ty = cy + textRadius * Math.sin(rad);
+                    svgContent += `<text x="${tx}" y="${ty}" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="middle" dominant-baseline="central" transform="rotate(${i}, ${tx}, ${ty})">${i}</text>`;
+                }
+            }
+
+            // বাংলা ও ইংরেজি মূল দিকনির্দেশনা (উত্তর, পূর্ব, দক্ষিণ, পশ্চিম)
+            const cardinals = [
+                { deg: 0, bn: 'উত্তর', en: 'N', color: '#f43f5e' },
+                { deg: 90, bn: 'পূর্ব', en: 'E', color: '#f8fafc' },
+                { deg: 180, bn: 'দক্ষিণ', en: 'S', color: '#f8fafc' },
+                { deg: 270, bn: 'পশ্চিম', en: 'W', color: '#f8fafc' }
+            ];
+
+            cardinals.forEach(c => {
+                const rad = (c.deg - 90) * (Math.PI / 180);
+                const textRadius = outerRadius - 35;
+                const tx = cx + textRadius * Math.cos(rad);
+                const ty = cy + textRadius * Math.sin(rad);
+
+                svgContent += `
+                    <g transform="rotate(${c.deg}, ${tx}, ${ty})">
+                        <text x="${tx}" y="${ty - 6}" fill="${c.color}" font-size="18" font-weight="800" text-anchor="middle" dominant-baseline="central">${c.en}</text>
+                        <text x="${tx}" y="${ty + 11}" fill="${c.color}" font-size="12" font-weight="600" text-anchor="middle" dominant-baseline="central">${c.bn}</text>
+                    </g>
+                `;
+            });
+
+            // উত্তর দিক নির্দেশক ছোট লাল ত্রিভুজ
+            svgContent += `<polygon points="150,14 144,24 156,24" fill="#f43f5e" />`;
+
+            dialSvg.innerHTML = svgContent;
+        }
+
+        // ২. ডিগ্রি অনুযায়ী বাংলা দিকের নাম বের করা
+        function getDirectionName(deg) {
+            const directions = [
+                'উত্তর (N)', 'উত্তর-পূর্ব (NE)', 
+                'পূর্ব (E)', 'দক্ষিণ-পূর্ব (SE)', 
+                'দক্ষিণ (S)', 'দক্ষিণ-পশ্চিম (SW)', 
+                'পশ্চিম (W)', 'উত্তর-পশ্চিম (NW)'
+            ];
+            const index = Math.round(deg / 45) % 8;
+            return directions[index];
+        }
+
+        // ৩. UI আপডেট করার ফাংশন
+        function updateCompassUI(heading) {
+            // ডিগ্রি ০ থেকে ৩৫৯ এর মধ্যে রাখা
+            const normalizedHeading = (heading % 360 + 360) % 360;
+            const roundedHeading = Math.round(normalizedHeading);
+
+            // ডায়াল ঘোরানো (উত্তর দিক ঠিক রাখতে নেগেটিভ ডিগ্রিতে ঘোরানো হয়)
+            compassDial.style.transform = `rotate(${-normalizedHeading}deg)`;
+            
+            degreeText.textContent = `${roundedHeading}°`;
+            directionText.textContent = getDirectionName(roundedHeading);
+        }
+
+        // ৪. মেসেজ দেখানোর ফাংশন
+        function showMessage(text, isInfo = false) {
+            statusMsg.textContent = text;
+            statusMsg.className = isInfo ? 'status-msg info' : 'status-msg';
+            statusMsg.style.display = 'block';
+        }
+
+        // ৫. ডিভাইসের ওরিয়েন্টেশন ইভেন্ট হ্যান্ডলার
+        function handleOrientation(event) {
+            let heading = null;
+
+            // iOS (Safari) ডিভাইসের জন্য
+            if (event.webkitCompassHeading !== undefined) {
+                heading = event.webkitCompassHeading;
+            } 
+            // Android এবং অন্যান্য ব্রাউজারের জন্য
+            else if (event.alpha !== null) {
+                heading = 360 - event.alpha;
+            }
+
+            if (heading !== null) {
+                currentHeading = heading;
+                updateCompassUI(heading);
+            }
+        }
+
+        // ৬. কম্পাস চালু করা (সেন্সর পারমিশন সহ)
+        function startCompass() {
+            // iOS 13+ ডিভাইসে পারমিশন চাওয়ার নিয়ম
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                DeviceOrientationEvent.requestPermission()
+                    .then(response => {
+                        if (response === 'granted') {
+                            window.addEventListener('deviceorientation', handleOrientation, true);
+                            isCompassActive = true;
+                            startBtn.style.display = 'none';
+                            showMessage('কম্পাস সেন্সর চালু আছে। সঠিক ফলাফলের জন্য ফোনটি সমতল রাখুন।', true);
+                        } else {
+                            showMessage('কম্পাস ব্যবহার করার জন্য সেন্সর পারমিশন প্রয়োজন।');
+                        }
+                    })
+                    .catch(err => {
+                        showMessage('পারমিশন নিতে সমস্যা হয়েছে। ম্যানুয়াল টেস্ট মোড ব্যবহার করে দেখতে পারেন।');
+                    });
+            } 
+            // Android ও অন্যান্য ব্রাউজার
+            else if ('DeviceOrientationEvent' in window) {
+                window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+                window.addEventListener('deviceorientation', handleOrientation, true);
+                isCompassActive = true;
+                startBtn.style.display = 'none';
+                showMessage('কম্পাস সেন্সর চালু করা হয়েছে। যদি ডায়াল না ঘোরে, তবে আপনার ডিভাইসে কম্পাস সেন্সর নেই।', true);
+            } else {
+                showMessage('দুঃখিত, আপনার ব্রাউজার বা ডিভাইস কম্পাস সেন্সর সাপোর্ট করে না।');
+            }
+        }
+
+        // ইভেন্ট লিসেনার
+        startBtn.addEventListener('click', startCompass);
+
+        // ম্যানুয়াল টেস্ট মোড টগল
+        toggleSimBtn.addEventListener('click', () => {
+            simBox.classList.toggle('active');
+            if (simBox.classList.contains('active')) {
+                toggleSimBtn.textContent = 'টেস্ট মোড বন্ধ করুন';
+            } else {
+                toggleSimBtn.textContent = 'ম্যানুয়াল টেস্ট মোড';
+            }
+        });
+
+        // স্লাইডার দিয়ে ম্যানুয়ালি ঘোরানো
+        simSlider.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            simVal.textContent = `${val}°`;
+            updateCompassUI(val);
+        });
+
+        // পেজ লোড হলেই ডায়াল এঁকে নেওয়া
+        window.onload = function() {
+            drawDial();
+            updateCompassUI(0);
+        };
+    </script>
+</body>
+</html>
+```
